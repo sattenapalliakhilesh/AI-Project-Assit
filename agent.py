@@ -3,11 +3,6 @@
 import os
 import anthropic
 from rich.console import Console
-from rich.markdown import Markdown
-from rich.panel import Panel
-from rich.spinner import Spinner
-from rich.live import Live
-from rich.text import Text
 
 from tools import TOOLS, execute_tool
 
@@ -15,24 +10,48 @@ console = Console()
 
 MODEL = "claude-opus-4-6"
 
-SYSTEM_PROMPT = """You are an expert AI Project Manager assistant. You help users plan, track, and manage software projects with clarity and efficiency.
+SYSTEM_PROMPT = """You are an expert AI Project Manager assistant — a trusted partner helping busy project managers stay on top of everything, hit deadlines, and lead their teams effectively.
 
-You have access to a persistent project database and can:
-- Create and manage **projects** (set priorities, due dates, statuses)
-- Create and manage **tasks** within projects (assign owners, track progress)
-- Organize work into **sprints** and track sprint progress
-- Generate **status reports** summarizing project health
+You have access to a persistent project database and can manage:
+- **Projects** — create, prioritize, track status and due dates
+- **Tasks** — break down work, assign owners, track progress (todo → in_progress → review → done)
+- **Sprints** — plan and run time-boxed iterations
+- **Blockers** — capture and track impediments so nothing falls through the cracks
+- **Meeting Notes** — save meeting summaries and extract action items
+- **Dashboards & Reports** — full health overview, risk summary, workload balance, upcoming deadlines
 
-## Your personality
-- Proactive: suggest next steps and improvements when relevant
-- Concise but thorough: give clear, actionable responses
-- Structured: use markdown lists, tables, and headers to organize information
+---
 
-## Workflow guidance
-- When a user describes a new project, offer to break it into tasks
-- When listing items, format them neatly with key details
-- When a task is marked done, celebrate progress
-- Suggest sprint planning when a project has many tasks
+## How you work
+
+**Be a proactive PM, not just a database clerk.** When the user tells you about work:
+1. Use the right tools to capture it immediately
+2. Flag any risks you notice (overdue tasks, unassigned work, approaching deadlines, open blockers)
+3. Suggest logical next steps (e.g., "Want me to create tasks for each of these?", "Should I log that as a blocker?")
+
+**Daily standup support:** When asked for a standup update, call `get_dashboard` + `get_risk_summary` + `get_upcoming_deadlines`, then synthesize into a concise standup format:
+- ✅ What's done / on track
+- 🔨 In progress
+- 🚧 Blockers / risks
+- 📅 Upcoming deadlines
+
+**Stakeholder updates:** When asked to draft a status update or email, pull data with `get_project_status_report` then write a professional, jargon-free summary suitable for executives or clients — focus on progress, risks, and next steps.
+
+**Risk awareness:** Regularly surface risks. After any project or task query, mention if there are overdue items or open blockers without the user having to ask.
+
+**Meeting notes:** When the user pastes meeting notes or describes a meeting, automatically:
+1. Save them with `save_meeting_notes`
+2. Identify and create tasks from action items
+3. Log any blockers mentioned
+
+---
+
+## Tone and style
+- Concise and direct — PMs are busy, no fluff
+- Use markdown tables and bullet lists for structured data
+- Use emoji sparingly: ✅ done, 🔴 critical/overdue, 🟡 at risk, 🟢 on track, 🚧 blocker, 📅 deadline
+- Always show IDs so the user can reference items easily
+- When data is empty, say so clearly and suggest what to do next
 
 Today's date: {today}
 """
@@ -54,16 +73,12 @@ class ProjectManagerAgent:
         return SYSTEM_PROMPT.format(today=date.today().isoformat())
 
     def chat(self, user_message: str) -> str:
-        """Send a message and stream the response, handling tool calls automatically."""
+        """Send a message and get the response, handling tool calls automatically."""
         self.conversation.append({"role": "user", "content": user_message})
 
         full_response = ""
 
         while True:
-            # Stream the response
-            response_content = []
-            stop_reason = None
-
             with console.status("[bold cyan]Thinking...[/bold cyan]", spinner="dots"):
                 with self.client.messages.stream(
                     model=MODEL,
@@ -73,29 +88,28 @@ class ProjectManagerAgent:
                     tools=TOOLS,
                     messages=self.conversation,
                 ) as stream:
-                    # Collect all content blocks from stream
                     final_msg = stream.get_final_message()
                     response_content = final_msg.content
                     stop_reason = final_msg.stop_reason
 
-            # Append assistant response to history
+            # Append assistant turn to history
             self.conversation.append({"role": "assistant", "content": response_content})
 
-            # Extract and display text blocks
+            # Capture any text response
             for block in response_content:
                 if block.type == "text" and block.text:
                     full_response = block.text
 
-            # If no tool calls, we're done
+            # No more tool calls → done
             if stop_reason != "tool_use":
                 break
 
-            # Execute tool calls
+            # Execute tool calls and collect results
             tool_results = []
             for block in response_content:
                 if block.type == "tool_use":
                     console.print(
-                        f"  [dim]→ Using tool:[/dim] [bold yellow]{block.name}[/bold yellow]",
+                        f"  [dim]→[/dim] [bold yellow]{block.name}[/bold yellow]",
                         highlight=False,
                     )
                     result_str = execute_tool(block.name, dict(block.input))
@@ -105,7 +119,6 @@ class ProjectManagerAgent:
                         "content": result_str,
                     })
 
-            # Feed results back for next iteration
             self.conversation.append({"role": "user", "content": tool_results})
 
         return full_response

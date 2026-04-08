@@ -37,12 +37,36 @@ HELP_TEXT = """\
 - `/quit`   — Exit the application
 - Anything else is sent to the AI assistant
 
-**Example prompts:**
-- *"Create a project called Website Redesign due 2025-06-30"*
-- *"Add 3 tasks to project 1: design mockups, build frontend, deploy"*
-- *"Show me a status report for project 1"*
-- *"Move task 2 to in_progress"*
-- *"Create Sprint 1 for project 1, starting 2025-04-15 to 2025-04-28"*
+**Project management:**
+- *"Create a project called Website Redesign, high priority, due 2025-06-30"*
+- *"Show me all active projects"*
+- *"Mark project 2 as completed"*
+
+**Tasks:**
+- *"Add tasks to project 1: design mockups (Alice), build frontend (Bob), deploy (Charlie)"*
+- *"What tasks does Alice have?"*
+- *"Move task 5 to in_progress"*
+- *"Show all overdue tasks"*
+
+**Sprints:**
+- *"Create Sprint 1 for project 1, April 15–28, goal: ship MVP"*
+- *"Show sprint 1 progress"*
+
+**Blockers:**
+- *"Log a blocker on project 1: waiting on API credentials from the client"*
+- *"What blockers are open?"*
+- *"Resolve blocker 3"*
+
+**Meeting notes:**
+- *"Save these meeting notes: [paste notes here]"*
+- *"Show meeting notes for project 1"*
+
+**Dashboard & reports:**
+- *"Give me today's standup update"*
+- *"What are the risks across all projects?"*
+- *"Show me the workload summary"*
+- *"What deadlines are coming up this week?"*
+- *"Draft a stakeholder status update for project 1"*
 """
 
 
